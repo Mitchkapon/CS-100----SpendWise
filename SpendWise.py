@@ -6,15 +6,6 @@ import time
 # Import JSON for local file-saving
 import json
 
-# Expense management with saved history. Users will record purchases with
-# an amount, date, category selected from a dropdown, and optional description. 
-# They will be able to edit entries, confirm deletions, and filter their history by date and category. 
-# For prices entered before tax, users may apply a configurable tax percentage and preview the total; 
-# amounts already including tax will not be taxed again. 
-# The program will validate entries and save transactions and settings in a local JSON file 
-# so they remain available between sessions.
-
-# Objective: save transactions in a local JSON file
 
 # NOTE:
 # Variable "purchase_list" is a global variable of the transactions
