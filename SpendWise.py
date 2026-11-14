@@ -6,6 +6,11 @@ import time
 # Import JSON for local file-saving
 import json
 
+# OBJECTIVE 1: If purchases already exist in local JSON file, then append purchases. 
+# Otherwise, initiate local file
+
+# OBJECTIVE 2: Allow user to either enter tax in % or in $
+
 
 # NOTE:
 # Variable "purchase_list" is a global variable of the transactions
@@ -37,6 +42,8 @@ def record_purchase(purchases):
     
     # Collects amount of purchase (in $)
     amount = float(input("Enter purchase amount (in $): "))
+    # Remove extra decimals
+    amount = round(amount)
 
     while True:
         tax_amount = input("Does the amount listed above already include tax? (y/n): ")
@@ -46,7 +53,7 @@ def record_purchase(purchases):
             break
         elif tax_amount.lower() == "n":
             tax_amount = float(input("Enter tax amount (in $): "))
-            amount += tax_amount
+            amount += round(tax_amount)
             print(f"Item tax of ${tax_amount} has been added to total.")
             time.sleep(1)
             break
