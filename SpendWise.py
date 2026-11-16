@@ -1,10 +1,8 @@
 # IMPORTS!!!
 
-# Import time for delayed program responses
 import time
-
-# Import JSON for local file-saving
 import json
+import datetime
 
 # OBJECTIVE 1: If purchases already exist in local JSON file, then append purchases. 
 # Otherwise, initiate local file
@@ -101,26 +99,25 @@ def display_purchases(purchases):
     print("\nSUMMARY:")
     for purchase in purchases:
         print(f"""
-Item name: {purchase["Item name"]}.
-Amount: {purchase["Amount"]}.
-Date of Purchase: {purchase["Date of Purchase"]}.
-Item category: {purchase["Item Category"]}
-Purchase Description: {purchase["Purchase Description"]}
-""")
+                Item name: {purchase["Item name"]}.
+                Amount: {purchase["Amount"]}.
+                Date of Purchase: {purchase["Date of Purchase"]}.
+                Item category: {purchase["Item Category"]}
+                Purchase Description: {purchase["Purchase Description"]}
+            """)
 
 
 
 
 def master_function():
-
     # Used while true, so user can continuously add purchases until they wanna see the summary
     while True:
         # MENU!!! Asks if user wants to add a purchase. 
         menu_choice = input("""MENU:
-1. Add a purchase
-2. Display purchase summary
-(Please enter either '1' or '2').
-""")
+                                1. Add a purchase
+                                2. Display purchase summary
+                                (Please enter either '1' or '2').
+                            """)
 
         # If user wants to add a purchase (#1 in menu), ask all relevant details about purchase
         if menu_choice == "1":
@@ -148,24 +145,3 @@ purchase_list = load_assignments()
 
 # Displays the menu
 master_function()
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
