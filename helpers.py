@@ -100,6 +100,7 @@ def get_purchase_description():
 
 
 # Loads purchases from the JSON file
+
 def load_assignments(filename="transactions.json"):
     try:
         with open(filename, "r") as file:
