@@ -1,8 +1,7 @@
 # IMPORTS!!!
 
 import time
-import json
-import datetime
+import helpers
 
 # OBJECTIVE 1: If purchases already exist in local JSON file, then append purchases. 
 # Otherwise, initiate local file
@@ -11,119 +10,80 @@ import datetime
 
 
 # NOTE:
-# Variable "purchase_list" is a global variable of the transactions
-# "transactions.json" is the local JSON file
+# "transactions.json" is the local JSON file.
+# purchase_list is loaded when the main program starts.
 
-# Initiate local JSON file with an empty list []
-def initiate_local_file(filename="transactions.json"):
-    with open (filename, "w") as file:
-        file.write("[]")
-
-
-# Function that loads assignments from external json file. 
-def load_assignments(filename="transactions.json"):
-    with open (filename, "r") as file:
-        # Loads the json-formatted purchases into a global variable called purchase_list
-        purchase_list = json.load(file)
-        return purchase_list
-
-def save_assignments(list, filename="transactions.json"):
-    with open (filename, "w") as file:
-        # Saves purchases into the local JSON file. Indent for readability
-        json.dump(list, file, indent=4)
-
-
-# Gets purchase details from the user, and appends it to master list of purchase.
 def record_purchase(purchases):
     # Collects name of purchase
     purchase_name = input("Enter name of the purchase: ")
-    
+
     # Collects amount of purchase (in $)
-    amount = float(input("Enter purchase amount (in $): "))
+    amount = helpers.get_nonnegative_number("Enter purchase amount (in $): ")
+
     # Remove extra decimals
-    amount = round(amount)
+    amount = round(amount, 2)
 
-    while True:
-        tax_amount = input("Does the amount listed above already include tax? (y/n): ")
-        if tax_amount.lower() == "y":
-            print("No tax added.")
-            time.sleep(1)
-            break
-        elif tax_amount.lower() == "n":
-            tax_amount = float(input("Enter tax amount (in $): "))
-            amount += round(tax_amount)
-            print(f"Item tax of ${tax_amount} has been added to total.")
-            time.sleep(1)
-            break
-        else:
-            print("Invalid input. Please type 'y' or 'n' ")
-            time.sleep(2)
+    # Determine if tax is included and add it if needed
+    amount = helpers.add_tax(amount)
 
-
-    # NOTE: I looked at streamlit documentation and they have a date widget, where user can enter the date through a dropdown calendar. 
-    # The date widget will return a string in YYYY-MM-DD format. Just something to know for later.
-    purchase_date = input("Enter purchase date (YYYY-MM-DD): ")
+    # NOTE: Streamlit has a date widget with a dropdown calendar.
+    # It returns a date object; .isoformat() converts it to YYYY-MM-DD.
+    purchase_date = helpers.get_purchase_date()
 
     # Collects category of purchase
     category = input("Enter purchase category: ")
 
-    # Upon user request, the user adds description of purchase. Otherwise, no purchase description added
-    while True:
-        purchase_description = input("Do you want to add a purchase description? (y/n): ")
-        if purchase_description.lower() == "y":
-            purchase_description = input("Enter purchase description here: ")
-            print("Purchase description added.")
-            time.sleep(1.5)
-            break
-        elif purchase_description.lower() == "n":
-            print("No description added to purchase.")
-            time.sleep(2)
-            break
-        else:
-            print("Invalid input. Please type 'y' or 'n' ")
-            time.sleep(3)
-
+    # Upon user request, the user adds description of purchase.
+    # Otherwise, no purchase description added.
+    purchase_description = helpers.get_purchase_description()
 
     # Turns purchase into a dictionary containing details about the purchase
-    adding_purchase = {"Item name": purchase_name,
-            "Amount": amount,
-            "Date of Purchase": purchase_date,
-            "Item Category": category,
-            "Purchase Description": purchase_description}
+    adding_purchase = {
+        "Item name": purchase_name,
+        "Amount": amount,
+        "Date of Purchase": purchase_date,
+        "Item Category": category,
+        "Purchase Description": purchase_description
+    }
 
     # Appends the above dictionary into master list of purchases.
-    purchase_list.append(adding_purchase)
+    purchases.append(adding_purchase)
 
 
 def display_purchases(purchases):
     print("\nSUMMARY:")
+
+    if not purchases:
+        print("No purchases recorded.\n")
+        return
+
     for purchase in purchases:
-        print(f"""
-                Item name: {purchase["Item name"]}.
-                Amount: {purchase["Amount"]}.
-                Date of Purchase: {purchase["Date of Purchase"]}.
-                Item category: {purchase["Item Category"]}
-                Purchase Description: {purchase["Purchase Description"]}
-            """)
-
-
+        print(
+            f"Item name: {purchase['Item name']}\n"
+            f"Amount: ${purchase['Amount']:.2f}\n"
+            f"Date of Purchase: {purchase['Date of Purchase']}\n"
+            f"Item category: {purchase['Item Category']}\n"
+            f"Purchase Description: {purchase['Purchase Description']}\n"
+        )
 
 
 def master_function():
+    # Loads saved purchases, or starts an empty list if the file does not exist
+    purchase_list = helpers.load_assignments()
     # Used while true, so user can continuously add purchases until they wanna see the summary
     while True:
         # MENU!!! Asks if user wants to add a purchase. 
-        menu_choice = input("""MENU:
-                                1. Add a purchase
-                                2. Display purchase summary
-                                (Please enter either '1' or '2').
-                            """)
+        menu_choice = input("MENU:\n"
+                            "1. Add a purchase\n"
+                            "2. Display purchase summary\n"
+                            "(Please enter either '1' or '2').\n"
+                            )
 
         # If user wants to add a purchase (#1 in menu), ask all relevant details about purchase
         if menu_choice == "1":
             record_purchase(purchase_list)
             # Saves the purchase list into the local JSON file
-            save_assignments(purchase_list)
+            helpers.save_assignments(purchase_list)
 
         # If user decides to display purchases (#2 in Menu)
         elif menu_choice == "2":
@@ -137,11 +97,6 @@ def master_function():
             time.sleep(2) 
 
 
-# Initiates local file
-initiate_local_file()
-
-# Initiates list of purchases
-purchase_list = load_assignments()
-
-# Displays the menu
-master_function()
+# Displays the menu only when this file is run directly
+if __name__ == "__main__":
+    master_function()

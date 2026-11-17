@@ -1,0 +1,24 @@
+# SETUP INSTRUCTIONS (Windows / VS Code)
+#
+# 1. Open the SpendWise project folder in VS Code.
+#
+# 2. Select Terminal > New Terminal.
+#
+# 3. Create a virtual environment:
+#    python -m venv .venv
+#
+# 4. Install the required packages:
+#    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+#
+# 5. Press Ctrl+Shift+P and choose "Python: Select Interpreter".
+#    Select the Python interpreter inside .venv.
+#
+# 6. Once app.py exists, launch the Streamlit app:
+#    .\.venv\Scripts\python.exe -m streamlit run app.py
+#
+# 7. To stop the app, press Ctrl+C in the terminal.
+#
+# Steps 3–5 are initial setup. Repeat step 4 if dependencies change.
+# Make sure .venv/ is listed in .gitignore before committing.
+
+streamlit
