@@ -22,5 +22,21 @@
         "Date of Purchase": "2026-11-30",
         "Item Category": "Food",
         "Purchase Description": "Testing"
+    },
+    {
+        "id": "ebd3de6c5f234584b252711b60361360",
+        "Item name": "Test old",
+        "Amount": 2.0,
+        "Date of Purchase": "2026-11-03",
+        "Item Category": "Food",
+        "Purchase Description": "Testing"
+    },
+    {
+        "id": "6fd8dc7e35fb4a12b92c98c27beb735c",
+        "Item name": "Expensive",
+        "Amount": 100.0,
+        "Date of Purchase": "2025-11-20",
+        "Item Category": "Shopping",
+        "Purchase Description": "Mucho dinero"
     }
 ]
