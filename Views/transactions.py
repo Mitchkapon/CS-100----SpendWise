@@ -1,25 +1,122 @@
 from datetime import date
+from uuid import uuid4
 
 import streamlit as st
 import helpers
 
 
-st.title("SpendWise")
-st.write("Your student budget and purchase planner.")
+CATEGORIES = [
+    "Food",
+    "Groceries",
+    "Transportation",
+    "School",
+    "Entertainment",
+    "Shopping",
+    "Other"
+]
 
-# Load previously saved purchases
+
+def show_purchase_editor(purchases):
+    st.subheader("Edit a Purchase")
+
+    # Use IDs to identify purchases, even when two entries have the same name.
+    purchases_by_id = {}
+    purchase_labels = {}
+
+    for number, purchase in enumerate(purchases, start=1):
+        purchase_id = purchase["id"]
+        purchases_by_id[purchase_id] = purchase
+        purchase_labels[purchase_id] = (
+            f"#{number} · {purchase['Item name']} · "
+            f"{purchase['Date of Purchase']} · ${purchase['Amount']:.2f}"
+        )
+
+    selected_id = st.selectbox(
+        "Choose a purchase to edit",
+        options=list(purchases_by_id),
+        format_func=purchase_labels.get
+    )
+
+    purchase = purchases_by_id[selected_id]
+
+    # Older purchases from the terminal version may have a custom category.
+    category_options = CATEGORIES.copy()
+    current_category = purchase["Item Category"]
+
+    if current_category not in category_options:
+        category_options.append(current_category)
+
+    # Each purchase gets its own form so switching purchases loads its values.
+    with st.form(f"edit_purchase_{selected_id}", enter_to_submit=False):
+        edited_name = st.text_input(
+            "Purchase name",
+            value=purchase["Item name"]
+        )
+
+        # The saved amount already includes any tax applied at purchase entry.
+        edited_amount = st.number_input(
+            "Total paid, including tax ($)",
+            min_value=0.0,
+            value=float(purchase["Amount"]),
+            step=0.01,
+            format="%.2f"
+        )
+
+        edited_date = st.date_input(
+            "Purchase date",
+            value=date.fromisoformat(purchase["Date of Purchase"]),
+            max_value=date.today(),
+            format="YYYY-MM-DD"
+        )
+
+        edited_category = st.selectbox(
+            "Purchase category",
+            options=category_options,
+            index=category_options.index(current_category)
+        )
+
+        edited_description = st.text_area(
+            "Description (optional)",
+            value=purchase.get("Purchase Description") or ""
+        )
+
+        save_clicked = st.form_submit_button("Save changes")
+
+    if save_clicked:
+        if not edited_name.strip():
+            st.error("Please enter a purchase name.")
+        elif edited_date is None:
+            st.error("Please select a purchase date.")
+        elif edited_date > date.today():
+            st.error("The purchase date cannot be in the future.")
+        else:
+            # Update the selected dictionary in the original purchases list.
+            purchase["Item name"] = edited_name.strip()
+            purchase["Amount"] = round(edited_amount, 2)
+            purchase["Date of Purchase"] = edited_date.isoformat()
+            purchase["Item Category"] = edited_category
+            purchase["Purchase Description"] = edited_description.strip()
+
+            helpers.save_assignments(purchases)
+            st.session_state["purchase_update_message"] = (
+                f"Changes saved for {purchase['Item name']}."
+            )
+            st.rerun()
+
+
+st.title("Transactions")
+
+# load_assignments() also gives older purchases an ID if they need one.
 purchases = helpers.load_assignments()
 
 st.subheader("Add a Purchase")
 
-# NOTE Tax has to be at the top in order to have conditional tax amouint field. May be better to have those next to each other
-# but always show the tax amount field, idk
+# Keep the tax selector outside the form so the tax input updates immediately.
 tax_type = st.selectbox(
     "Tax",
     ["Already included / No tax", "Percentage (%)", "Dollar amount ($)"]
 )
 
-# Collect purchase details together in one form
 with st.form("purchase_form", enter_to_submit=False):
     purchase_name = st.text_input("Purchase name")
 
@@ -49,24 +146,10 @@ with st.form("purchase_form", enter_to_submit=False):
         format="YYYY-MM-DD"
     )
 
-    category = st.selectbox(
-        "Purchase category",
-        [
-            "Food",
-            "Groceries",
-            "Transportation",
-            "School",
-            "Entertainment",
-            "Shopping",
-            "Other"
-        ]
-    )
-
+    category = st.selectbox("Purchase category", CATEGORIES)
     purchase_description = st.text_area("Description (optional)")
-
     submitted = st.form_submit_button("Add purchase")
 
-# Only add and save a purchase when the form is submitted
 if submitted:
     if not purchase_name.strip():
         st.error("Please enter a purchase name.")
@@ -75,7 +158,6 @@ if submitted:
     elif purchase_date > date.today():
         st.error("The purchase date cannot be in the future.")
     else:
-        # Calculate tax and the final purchase amount
         amount = round(amount, 2)
 
         if tax_type == "Percentage (%)":
@@ -87,8 +169,8 @@ if submitted:
 
         total = round(amount + tax_amount, 2)
 
-        # Keep the same dictionary structure as the terminal version
         purchase = {
+            "id": uuid4().hex,
             "Item name": purchase_name.strip(),
             "Amount": total,
             "Date of Purchase": purchase_date.isoformat(),
@@ -98,11 +180,12 @@ if submitted:
 
         purchases.append(purchase)
         helpers.save_assignments(purchases)
-
         st.success(f"Purchase saved! Total: ${total:.2f}")
 
-# Display purchases after processing the form so new entries appear immediately
 st.subheader("Purchase History")
+
+if "purchase_update_message" in st.session_state:
+    st.success(st.session_state.pop("purchase_update_message"))
 
 if not purchases:
     st.info("No purchases recorded yet.")
@@ -110,6 +193,7 @@ else:
     st.dataframe(
         purchases,
         column_config={
+            "id": None,
             "Amount": st.column_config.NumberColumn(
                 "Amount",
                 format="$%.2f"
@@ -117,3 +201,5 @@ else:
         },
         hide_index=True
     )
+
+    show_purchase_editor(purchases)

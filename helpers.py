@@ -1,6 +1,7 @@
 import json
 import math
 from datetime import date
+import uuid
 
 
 # Validates numeric input and rejects negative amounts
@@ -98,21 +99,36 @@ def get_purchase_description():
     print("No description added to purchase.")
     return ""
 
-
 # Loads purchases from the JSON file
-
 def load_assignments(filename="transactions.json"):
     try:
         with open(filename, "r") as file:
-            return json.load(file)
+            purchases = json.load(file)
 
     except FileNotFoundError:
         # Start with an empty list if no saved file exists yet
         return []
+
+    # Save older purchases if we gave any of them a new ID
+    if add_missing_purchase_ids(purchases):
+        save_assignments(purchases, filename=filename)
+
+    return purchases
 
 
 # Saves purchases into the local JSON file
 def save_assignments(purchases, filename="transactions.json"):
     with open(filename, "w") as file:
         # Indent for readability
+        add_missing_purchase_ids(purchases)
         json.dump(purchases, file, indent=4)
+
+def add_missing_purchase_ids(purchases):
+    changed = False
+
+    for purchase in purchases:
+        if not purchase.get("id"):
+            purchase["id"] = uuid.uuid4().hex
+            changed = True
+
+    return changed
