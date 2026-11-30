@@ -39,13 +39,6 @@ def show_purchase_editor(purchases):
 
     purchase = purchases_by_id[selected_id]
 
-    # Older purchases from the terminal version may have a custom category.
-    category_options = CATEGORIES.copy()
-    current_category = purchase["Item Category"]
-
-    if current_category not in category_options:
-        category_options.append(current_category)
-
     # Each purchase gets its own form so switching purchases loads its values.
     with st.form(f"edit_purchase_{selected_id}", enter_to_submit=False):
         edited_name = st.text_input(
@@ -71,8 +64,8 @@ def show_purchase_editor(purchases):
 
         edited_category = st.selectbox(
             "Purchase category",
-            options=category_options,
-            index=category_options.index(current_category)
+            options=CATEGORIES,
+            index=CATEGORIES.index(purchase["Item Category"])
         )
 
         edited_description = st.text_area(
