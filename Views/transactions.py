@@ -1,13 +1,25 @@
 from datetime import date
+from decimal import Decimal, ROUND_HALF_UP
 from uuid import uuid4
 
 import streamlit as st
 
+import constants
 import helpers
-from constants import CATEGORIES
 
 
-SORT_OPTIONS = ["Newest first", "Oldest first", "Highest amount", "Lowest amount"]
+def calculate_purchase_total(amount, tax_type, tax_value):
+    cent = Decimal("0.01")
+    subtotal = Decimal(str(amount)).quantize(cent, rounding=ROUND_HALF_UP)
+    if tax_type == "Percentage (%)":
+        added_tax = subtotal * Decimal(str(tax_value)) / 100
+    elif tax_type == "Dollar amount ($)":
+        added_tax = Decimal(str(tax_value))
+    else:
+        added_tax = Decimal("0")
+
+    added_tax = added_tax.quantize(cent, rounding=ROUND_HALF_UP)
+    return float(added_tax), float(subtotal + added_tax)
 
 
 def clear_deletion_review():
@@ -23,7 +35,7 @@ def reset_history_filters():
     st.session_state["history_start"] = None
     st.session_state["history_end"] = None
     st.session_state["history_categories"] = []
-    st.session_state["history_sort"] = SORT_OPTIONS[0]
+    st.session_state["history_sort"] = constants.SORT_OPTIONS[0]
     clear_delete_selection()
 
 
@@ -133,8 +145,8 @@ def show_purchase_editor(purchases, visible_labels):
         )
         edited_category = st.selectbox(
             "Purchase category",
-            options=CATEGORIES,
-            index=CATEGORIES.index(purchase["Item Category"])
+            options=constants.CATEGORIES,
+            index=constants.CATEGORIES.index(purchase["Item Category"])
         )
         edited_description = st.text_area(
             "Description (optional)",
@@ -220,11 +232,11 @@ def show_purchase_history(purchases):
         key="history_end", on_change=clear_delete_selection
     )
     categories = st.multiselect(
-        "Filter by category", CATEGORIES, placeholder="All categories",
+        "Filter by category", constants.CATEGORIES, placeholder="All categories",
         key="history_categories", on_change=clear_delete_selection
     )
     sort_order = st.selectbox(
-        "Sort purchases", SORT_OPTIONS,
+        "Sort purchases", constants.SORT_OPTIONS,
         key="history_sort", on_change=clear_delete_selection
     )
     st.button("Reset filters", on_click=reset_history_filters)
@@ -256,6 +268,16 @@ def show_purchase_history(purchases):
 
 st.title("Transactions")
 
+# Hide the keyboard hint beneath purchase inputs on this page.
+st.html("""
+    <style>
+    [data-testid="InputInstructions"],
+    [data-testid="stInputInstructions"] {
+        display: none;
+    }
+    </style>
+""")
+
 # Widget selections must be reset before the multiselect is drawn again.
 if st.session_state.pop("reset_delete_selection", False):
     clear_delete_selection()
@@ -264,50 +286,43 @@ purchases = helpers.load_assignments()
 
 st.subheader("Add a Purchase")
 
-# Keeping this outside the form makes the tax field respond immediately.
+purchase_name = st.text_input("Purchase name", key="add_purchase_name")
+amount = st.number_input(
+    "Purchase amount ($)", min_value=0.0, value=0.0, step=0.01, format="%.2f"
+)
 tax_type = st.selectbox(
     "Tax",
     ["Already included / No tax", "Percentage (%)", "Dollar amount ($)"]
 )
 
-with st.form("purchase_form", enter_to_submit=False):
-    purchase_name = st.text_input("Purchase name")
-    amount = st.number_input(
-        "Purchase amount ($)", min_value=0.0, value=0.0, step=0.01, format="%.2f"
+tax_value = 0.0
+if tax_type != "Already included / No tax":
+    tax_value = st.number_input(
+        "Tax rate (%)" if tax_type == "Percentage (%)" else "Tax amount ($)",
+        min_value=0.0,
+        value=0.0,
+        step=0.01,
+        format="%.3f" if tax_type == "Percentage (%)" else "%.2f"
     )
 
-    tax_value = 0.0
-    if tax_type != "Already included / No tax":
-        tax_value = st.number_input(
-            "Tax rate (%)" if tax_type == "Percentage (%)" else "Tax amount ($)",
-            min_value=0.0,
-            value=0.0,
-            step=0.01,
-            format="%.3f" if tax_type == "Percentage (%)" else "%.2f"
-        )
+purchase_date = st.date_input(
+    "Purchase date", value=date.today(), max_value=date.today(),
+    format="YYYY-MM-DD", key="add_purchase_date"
+)
+category = st.selectbox("Purchase category", constants.CATEGORIES, key="add_purchase_category")
+purchase_description = st.text_area("Description (optional)", key="add_purchase_description")
 
-    purchase_date = st.date_input(
-        "Purchase date", value=date.today(), max_value=date.today(), format="YYYY-MM-DD"
-    )
-    category = st.selectbox("Purchase category", CATEGORIES)
-    purchase_description = st.text_area("Description (optional)")
-    submitted = st.form_submit_button("Add purchase")
+added_tax, total = calculate_purchase_total(amount, tax_type, tax_value)
+if tax_type != "Already included / No tax":
+    st.caption(f"Added tax: ${added_tax:.2f}")
+st.metric("Purchase total", f"${total:.2f}")
 
-if submitted:
+if st.button("Add purchase"):
     if not purchase_name.strip():
         st.error("Please enter a purchase name.")
     elif purchase_date is None or purchase_date > date.today():
         st.error("Please choose a purchase date of today or earlier.")
     else:
-        amount = round(amount, 2)
-        if tax_type == "Percentage (%)":
-            tax_amount = amount * tax_value / 100
-        elif tax_type == "Dollar amount ($)":
-            tax_amount = tax_value
-        else:
-            tax_amount = 0.0
-
-        total = round(amount + tax_amount, 2)
         purchase = {
             "id": uuid4().hex,
             "Item name": purchase_name.strip(),

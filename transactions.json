@@ -38,5 +38,13 @@
         "Date of Purchase": "2025-11-20",
         "Item Category": "Shopping",
         "Purchase Description": "Mucho dinero"
+    },
+    {
+        "id": "ca493e5c90934dcbbe44b9a417923747",
+        "Item name": "Tax testing",
+        "Amount": 5.25,
+        "Date of Purchase": "2026-11-30",
+        "Item Category": "Food",
+        "Purchase Description": ""
     }
 ]
