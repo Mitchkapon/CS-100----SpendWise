@@ -37,6 +37,41 @@ def build_purchase_labels(purchases):
     return purchase_labels
 
 
+def dismiss_purchase_notification():
+    st.session_state.pop("purchase_update_message", None)
+
+
+def show_purchase_notification():
+    if "purchase_update_message" not in st.session_state:
+        return
+
+    st.html("""
+        <style>
+        .st-key-purchase_notification {
+            position: fixed;
+            bottom: 1rem;
+            right: 1rem;
+            z-index: 1000;
+            box-sizing: border-box;
+            width: min(24rem, calc(100vw - 2rem));
+            padding: 1rem;
+            border-left: 4px solid #21804b;
+            border-radius: 0.75rem;
+            background-color: var(--st-background-color, Canvas);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+        }
+        </style>
+    """)
+
+    with st.container(key="purchase_notification"):
+        st.text(st.session_state["purchase_update_message"])
+        st.button(
+            "Close",
+            key="close_purchase_notification",
+            on_click=dismiss_purchase_notification
+        )
+
+
 def show_purchase_editor(purchases, purchase_labels):
     st.subheader("Edit a Purchase")
 
@@ -147,7 +182,7 @@ def show_bulk_delete(purchases, purchase_labels):
 
         st.session_state["reset_delete_selection"] = True
         st.session_state["purchase_update_message"] = (
-            f"Purchases deleted: {len(pending_ids)}."
+            f"{len(pending_ids)} purchases deleted."
         )
         st.rerun()
 
@@ -158,7 +193,7 @@ def show_bulk_delete(purchases, purchase_labels):
 
 st.title("Transactions")
 
-# Reset the selection before Streamlit creates the deletion widget on this run.
+# Clear the selection before the deletion widget is created on this run.
 if st.session_state.pop("reset_delete_selection", False):
     st.session_state["bulk_delete_selection"] = []
     clear_deletion_review()
@@ -236,12 +271,12 @@ if submitted:
 
         purchases.append(purchase)
         helpers.save_assignments(purchases)
-        st.success(f"Purchase saved! Total: ${total:.2f}")
+
+        st.session_state["purchase_update_message"] = (
+            f"Purchase saved! Total: ${total:.2f}"
+        )
 
 st.subheader("Purchase History")
-
-if "purchase_update_message" in st.session_state:
-    st.success(st.session_state.pop("purchase_update_message"))
 
 if not purchases:
     st.info("No purchases recorded yet.")
@@ -261,3 +296,7 @@ else:
     purchase_labels = build_purchase_labels(purchases)
     show_purchase_editor(purchases, purchase_labels)
     show_bulk_delete(purchases, purchase_labels)
+
+# Keep this outside the history block so deleting the last purchase
+# still shows its confirmation.
+show_purchase_notification()

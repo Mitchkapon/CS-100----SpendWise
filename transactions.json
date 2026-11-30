@@ -5,26 +5,10 @@
         "Amount": 1.0,
         "Date of Purchase": "2026-11-30",
         "Item Category": "Food",
-        "Purchase Description": "Testingg"
+        "Purchase Description": "Testinggg"
     },
     {
         "id": "e81bc4fde4e9493da161c2e418dabaff",
-        "Item name": "Testing",
-        "Amount": 1.0,
-        "Date of Purchase": "2026-11-30",
-        "Item Category": "Food",
-        "Purchase Description": "Testing"
-    },
-    {
-        "id": "4f5f5cdd607043e584d9c7551280a4e2",
-        "Item name": "Testing",
-        "Amount": 1.0,
-        "Date of Purchase": "2026-11-30",
-        "Item Category": "Food",
-        "Purchase Description": "Testing"
-    },
-    {
-        "id": "41bc753ec9c74dc0b18e8fc7d0d7887d",
         "Item name": "Testing",
         "Amount": 1.0,
         "Date of Purchase": "2026-11-30",
