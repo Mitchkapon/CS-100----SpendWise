@@ -16,17 +16,10 @@ CATEGORIES = [
 ]
 
 
-def show_purchase_editor(purchases):
-    st.subheader("Edit a Purchase")
-
-    # Use IDs to identify purchases, even when two entries have the same name.
-    purchases_by_id = {}
+def build_purchase_labels(purchases):
     purchase_labels = {}
 
     for number, purchase in enumerate(purchases, start=1):
-        purchase_id = purchase["id"]
-        purchases_by_id[purchase_id] = purchase
-
         label = (
             f"#{number} · {purchase['Item name']} · "
             f"{purchase['Date of Purchase']} · ${purchase['Amount']:.2f}"
@@ -39,14 +32,21 @@ def show_purchase_editor(purchases):
                 preview = preview.rstrip() + "…"
             label += f" · {preview}"
 
-        purchase_labels[purchase_id] = label
+        purchase_labels[purchase["id"]] = label
+
+    return purchase_labels
+
+
+def show_purchase_editor(purchases, purchase_labels):
+    st.subheader("Edit a Purchase")
+
+    purchases_by_id = {purchase["id"]: purchase for purchase in purchases}
 
     selected_id = st.selectbox(
         "Choose a purchase to edit",
-        options=list(purchases_by_id),
-        format_func=purchase_labels.get,
-        on_change=lambda: st.session_state.pop("pending_delete_id", None)
-        )
+        options=list(purchase_labels),
+        format_func=purchase_labels.get
+    )
 
     purchase = purchases_by_id[selected_id]
 
@@ -57,7 +57,7 @@ def show_purchase_editor(purchases):
             value=purchase["Item name"]
         )
 
-        # The saved amount already includes any tax applied at purchase entry.
+        # The stored amount already includes any tax applied at purchase entry.
         edited_amount = st.number_input(
             "Total paid, including tax ($)",
             min_value=0.0,
@@ -94,7 +94,6 @@ def show_purchase_editor(purchases):
         elif edited_date > date.today():
             st.error("The purchase date cannot be in the future.")
         else:
-            # Update the selected dictionary in the original purchases list.
             purchase["Item name"] = edited_name.strip()
             purchase["Amount"] = round(edited_amount, 2)
             purchase["Date of Purchase"] = edited_date.isoformat()
@@ -102,37 +101,68 @@ def show_purchase_editor(purchases):
             purchase["Purchase Description"] = edited_description.strip()
 
             helpers.save_assignments(purchases)
+
+            st.session_state["reset_delete_selection"] = True
             st.session_state["purchase_update_message"] = (
                 f"Changes saved for {purchase['Item name']}."
             )
             st.rerun()
 
-    if st.button("Delete this purchase", key=f"delete_{selected_id}"):
-        st.session_state["pending_delete_id"] = selected_id
 
-    if st.session_state.get("pending_delete_id") == selected_id:
-        st.warning(f"Delete this purchase? {purchase_labels[selected_id]}")
+def clear_deletion_review():
+    st.session_state.pop("pending_bulk_delete", None)
 
-        confirm_col, cancel_col = st.columns(2)
 
-        if confirm_col.button("Confirm deletion"):
-            purchases.remove(purchase)
-            helpers.save_assignments(purchases)
-            del st.session_state["pending_delete_id"]
+def show_bulk_delete(purchases, purchase_labels):
+    st.subheader("Delete Purchases")
 
-            st.session_state["purchase_update_message"] = (
-                f"Deleted {purchase['Item name']}."
-            )
-            st.rerun()
+    selected_ids = st.multiselect(
+        "Choose one or more purchases to delete",
+        options=list(purchase_labels),
+        format_func=purchase_labels.get,
+        key="bulk_delete_selection",
+        on_change=clear_deletion_review
+    )
 
-        if cancel_col.button("Cancel"):
-            del st.session_state["pending_delete_id"]
-            st.rerun()
+    if st.button("Review deletion", disabled=not selected_ids):
+        st.session_state["pending_bulk_delete"] = selected_ids.copy()
+
+    pending_ids = st.session_state.get("pending_bulk_delete", [])
+    if not pending_ids or pending_ids != selected_ids:
+        return
+
+    st.warning(f"Purchases selected for deletion: {len(pending_ids)}")
+    for purchase_id in pending_ids:
+        st.text(purchase_labels[purchase_id])
+
+    confirm_col, cancel_col = st.columns(2)
+
+    if confirm_col.button("Confirm deletion"):
+        remaining_purchases = [
+            purchase for purchase in purchases
+            if purchase["id"] not in pending_ids
+        ]
+
+        helpers.save_assignments(remaining_purchases)
+
+        st.session_state["reset_delete_selection"] = True
+        st.session_state["purchase_update_message"] = (
+            f"Purchases deleted: {len(pending_ids)}."
+        )
+        st.rerun()
+
+    if cancel_col.button("Cancel"):
+        clear_deletion_review()
+        st.rerun()
 
 
 st.title("Transactions")
 
-# load_assignments() also gives older purchases an ID if they need one.
+# Reset the selection before Streamlit creates the deletion widget on this run.
+if st.session_state.pop("reset_delete_selection", False):
+    st.session_state["bulk_delete_selection"] = []
+    clear_deletion_review()
+
 purchases = helpers.load_assignments()
 
 st.subheader("Add a Purchase")
@@ -228,4 +258,6 @@ else:
         hide_index=True
     )
 
-    show_purchase_editor(purchases)
+    purchase_labels = build_purchase_labels(purchases)
+    show_purchase_editor(purchases, purchase_labels)
+    show_bulk_delete(purchases, purchase_labels)
