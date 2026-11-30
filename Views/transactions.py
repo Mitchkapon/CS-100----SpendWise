@@ -26,16 +26,27 @@ def show_purchase_editor(purchases):
     for number, purchase in enumerate(purchases, start=1):
         purchase_id = purchase["id"]
         purchases_by_id[purchase_id] = purchase
-        purchase_labels[purchase_id] = (
+
+        label = (
             f"#{number} · {purchase['Item name']} · "
             f"{purchase['Date of Purchase']} · ${purchase['Amount']:.2f}"
         )
 
+        description = " ".join((purchase.get("Purchase Description") or "").split())
+        if description:
+            preview = description[:40]
+            if len(description) > 40:
+                preview = preview.rstrip() + "…"
+            label += f" · {preview}"
+
+        purchase_labels[purchase_id] = label
+
     selected_id = st.selectbox(
         "Choose a purchase to edit",
         options=list(purchases_by_id),
-        format_func=purchase_labels.get
-    )
+        format_func=purchase_labels.get,
+        on_change=lambda: st.session_state.pop("pending_delete_id", None)
+        )
 
     purchase = purchases_by_id[selected_id]
 
@@ -94,6 +105,28 @@ def show_purchase_editor(purchases):
             st.session_state["purchase_update_message"] = (
                 f"Changes saved for {purchase['Item name']}."
             )
+            st.rerun()
+
+    if st.button("Delete this purchase", key=f"delete_{selected_id}"):
+        st.session_state["pending_delete_id"] = selected_id
+
+    if st.session_state.get("pending_delete_id") == selected_id:
+        st.warning(f"Delete this purchase? {purchase_labels[selected_id]}")
+
+        confirm_col, cancel_col = st.columns(2)
+
+        if confirm_col.button("Confirm deletion"):
+            purchases.remove(purchase)
+            helpers.save_assignments(purchases)
+            del st.session_state["pending_delete_id"]
+
+            st.session_state["purchase_update_message"] = (
+                f"Deleted {purchase['Item name']}."
+            )
+            st.rerun()
+
+        if cancel_col.button("Cancel"):
+            del st.session_state["pending_delete_id"]
             st.rerun()
 
 

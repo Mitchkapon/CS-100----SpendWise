@@ -6,13 +6,5 @@
         "Item Category": "Shopping",
         "Purchase Description": "Converse Shoes",
         "id": "5b183d141e3c42fda83adba545ecb1b4"
-    },
-    {
-        "id": "f8a3b15e2bd34cef97f59b63c635ffab",
-        "Item name": "Shoes",
-        "Amount": 318.0,
-        "Date of Purchase": "2026-11-19",
-        "Item Category": "Shopping",
-        "Purchase Description": "Testing"
     }
 ]
