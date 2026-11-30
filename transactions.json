@@ -1,3 +1,9 @@
 [
-    
+    {
+        "Item name": "Shoes",
+        "Amount": 318.0,
+        "Date of Purchase": "2026-11-19",
+        "Item Category": "Shopping",
+        "Purchase Description": "Converse Shoes"
+    }
 ]
