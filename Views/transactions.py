@@ -3,18 +3,7 @@ from uuid import uuid4
 
 import streamlit as st
 import helpers
-
-
-CATEGORIES = [
-    "Food",
-    "Groceries",
-    "Transportation",
-    "School",
-    "Entertainment",
-    "Shopping",
-    "Other"
-]
-
+from constants import CATEGORIES
 
 def build_purchase_labels(purchases):
     purchase_labels = {}
