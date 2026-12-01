@@ -8,29 +8,88 @@ import constants
 import helpers
 
 
-def calculate_purchase_total(amount, tax_type, tax_value):
-    cent = Decimal("0.01")
-    subtotal = Decimal(str(amount)).quantize(cent, rounding=ROUND_HALF_UP)
-    if tax_type == "Percentage (%)":
-        added_tax = subtotal * Decimal(str(tax_value)) / 100
-    elif tax_type == "Dollar amount ($)":
-        added_tax = Decimal(str(tax_value))
-    else:
-        added_tax = Decimal("0")
-
-    added_tax = added_tax.quantize(cent, rounding=ROUND_HALF_UP)
-    return float(added_tax), float(subtotal + added_tax)
+# Show the same validation messages when adding or editing a purchase.
+def valid_purchase_details(name, purchase_date):
+    if not name.strip():
+        st.error("Please enter a purchase name.")
+        return False
+    if purchase_date is None or purchase_date > date.today():
+        st.error("Please choose a purchase date of today or earlier.")
+        return False
+    return True
 
 
+# Show the purchase fields and total with tax. Save the purchase when the user clicks "Add purchase".
+def show_add_purchase(purchases):
+    st.subheader("Add a Purchase")
+
+    purchase_name = st.text_input("Purchase name", key="add_purchase_name")
+    amount = st.number_input(
+        "Purchase amount ($)", min_value=0.0, value=0.0, step=0.01, format="%.2f"
+    )
+    tax_type = st.selectbox(
+        "Tax",
+        ["Already included / No tax", "Percentage (%)", "Dollar amount ($)"]
+    )
+
+    tax_value = 0.0
+    if tax_type != "Already included / No tax":
+        percentage = tax_type == "Percentage (%)"
+        tax_value = st.number_input(
+            "Tax rate (%)" if percentage else "Tax amount ($)",
+            min_value=0.0,
+            value=0.0,
+            step=0.01,
+            format="%.3f" if percentage else "%.2f"
+        )
+
+    purchase_date = st.date_input(
+        "Purchase date", value=date.today(), max_value=date.today(),
+        format="YYYY-MM-DD", key="add_purchase_date"
+    )
+    category = st.selectbox("Purchase category", constants.CATEGORIES, key="add_purchase_category")
+    purchase_description = st.text_area("Description (optional)", key="add_purchase_description")
+
+    # Use the same total for the preview and the saved purchase.
+    added_tax, total = helpers.calculate_purchase_total(amount, tax_type, tax_value)
+    if tax_type != "Already included / No tax":
+        st.caption(f"Added tax: ${added_tax:.2f}")
+    st.metric("Purchase total", f"${total:.2f}")
+
+    # Changing an input refreshes the preview. Only the button writes a purchase.
+    if not st.button("Add purchase"):
+        return
+    if not valid_purchase_details(purchase_name, purchase_date):
+        return
+
+    purchase = {
+        # The ID distinguishes purchases even when all visible fields match.
+        "id": uuid4().hex,
+        "Item name": purchase_name.strip(),
+        "Amount": total,
+        "Date of Purchase": purchase_date.isoformat(),
+        "Item Category": category,
+        "Purchase Description": purchase_description.strip()
+    }
+
+    purchases.append(purchase)
+    helpers.save_assignments(purchases)
+    st.session_state["purchase_update_message"] = f"Purchase saved! Total: ${total:.2f}"
+
+
+# Cancel confirmation when the set of purchases being reviewed changes.
 def clear_deletion_review():
+    # Cancel is also safe when there is no pending review.
     st.session_state.pop("pending_bulk_delete", None)
 
 
+# Clear both the selected purchases and their pending deletion confirmation.
 def clear_delete_selection():
     clear_deletion_review()
     st.session_state["bulk_delete_selection"] = []
 
 
+# Restore the initial history view and discard its deletion selection.
 def reset_history_filters():
     st.session_state["history_start"] = None
     st.session_state["history_end"] = None
@@ -38,33 +97,7 @@ def reset_history_filters():
     st.session_state["history_sort"] = constants.SORT_OPTIONS[0]
     clear_delete_selection()
 
-
-def filter_and_sort_purchases(purchases, start, end, categories, sort_order):
-    visible_purchases = []
-
-    for purchase in purchases:
-        purchase_date = date.fromisoformat(purchase["Date of Purchase"])
-
-        if start and purchase_date < start:
-            continue
-        if end and purchase_date > end:
-            continue
-        if categories and purchase["Item Category"] not in categories:
-            continue
-
-        visible_purchases.append(purchase)
-
-    # ISO dates (YYYY-MM-DD) sort correctly as strings. Amounts are numbers.
-    if sort_order in ("Highest amount", "Lowest amount"):
-        sort_field = "Amount"
-    else:
-        sort_field = "Date of Purchase"
-
-    descending = sort_order in ("Newest first", "Highest amount")
-    visible_purchases.sort(key=lambda purchase: purchase[sort_field], reverse=descending)
-    return visible_purchases
-
-
+# Build readable dropdown labels keyed by permanent purchase IDs.
 def build_purchase_labels(purchases):
     labels = {}
 
@@ -74,6 +107,7 @@ def build_purchase_labels(purchases):
             f"{purchase['Date of Purchase']} · ${purchase['Amount']:.2f}"
         )
 
+        # Collapse spaces and line breaks to keep the preview on one line.
         description = " ".join((purchase.get("Purchase Description") or "").split())
         if description:
             preview = description[:40]
@@ -86,50 +120,47 @@ def build_purchase_labels(purchases):
     return labels
 
 
+# Handle the Close button by removing the saved notification.
 def dismiss_purchase_notification():
     st.session_state.pop("purchase_update_message", None)
 
 
+# After an edit or deletion, refresh the table and clear any old deletion selection.
+def refresh_after_change(message):
+    st.session_state["purchase_update_message"] = message
+    # Streamlit requires the multiselect to be reset before it is drawn on the next run.
+    st.session_state["reset_delete_selection"] = True
+    st.rerun()
+
+
+# Show the most recent purchase update until the user dismisses it.
 def show_purchase_notification():
     if "purchase_update_message" not in st.session_state:
         return
-
-    st.html("""
-        <style>
-        .st-key-purchase_notification {
-            position: fixed;
-            bottom: 1rem;
-            right: 1rem;
-            z-index: 1000;
-            box-sizing: border-box;
-            width: min(24rem, calc(100vw - 2rem));
-            padding: 1rem;
-            border-left: 4px solid #21804b;
-            border-radius: 0.75rem;
-            background-color: var(--st-background-color, Canvas);
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
-        }
-        </style>
-    """)
 
     with st.container(key="purchase_notification"):
         st.text(st.session_state["purchase_update_message"])
         st.button("Close", key="close_purchase_notification", on_click=dismiss_purchase_notification)
 
 
+# Edit a visible purchase and save the change to the complete history.
 def show_purchase_editor(purchases, visible_labels):
     st.subheader("Edit a Purchase")
 
+    # Users see the label, but the widget returns the ID.
     selected_id = st.selectbox(
         "Choose a purchase to edit",
         options=list(visible_labels),
         format_func=visible_labels.get
     )
     purchases_by_id = {purchase["id"]: purchase for purchase in purchases}
+    # This dictionary is the actual record in the full purchases list.
     purchase = purchases_by_id[selected_id]
 
+    # A different form key loads the selected purchase’s own input values.
     with st.form(f"edit_purchase_{selected_id}", enter_to_submit=False):
         edited_name = st.text_input("Purchase name", value=purchase["Item name"])
+        # The saved amount already includes tax, so editing never reapplies it.
         edited_amount = st.number_input(
             "Total paid, including tax ($)",
             min_value=0.0,
@@ -156,11 +187,7 @@ def show_purchase_editor(purchases, visible_labels):
 
     if not save_clicked:
         return
-    if not edited_name.strip():
-        st.error("Please enter a purchase name.")
-        return
-    if edited_date is None or edited_date > date.today():
-        st.error("Please choose a purchase date of today or earlier.")
+    if not valid_purchase_details(edited_name, edited_date):
         return
 
     purchase["Item name"] = edited_name.strip()
@@ -171,11 +198,10 @@ def show_purchase_editor(purchases, visible_labels):
 
     # Save the full list, even when the purchase no longer matches the filter.
     helpers.save_assignments(purchases)
-    st.session_state["reset_delete_selection"] = True
-    st.session_state["purchase_update_message"] = f"Changes saved for {purchase['Item name']}."
-    st.rerun()
+    refresh_after_change(f"Changes saved for {purchase['Item name']}.")
 
 
+# Let the user review and confirm one or more purchases for deletion.
 def show_bulk_delete(purchases, visible_labels):
     st.subheader("Delete Purchases")
 
@@ -188,9 +214,11 @@ def show_bulk_delete(purchases, visible_labels):
     )
 
     if st.button("Review deletion", disabled=not selected_ids):
+        # Snapshot the IDs so confirmation applies only to the reviewed selection.
         st.session_state["pending_bulk_delete"] = selected_ids.copy()
 
     pending_ids = st.session_state.get("pending_bulk_delete", [])
+    # Only show Confirm while the current selection still matches the review.
     if not pending_ids or pending_ids != selected_ids:
         return
 
@@ -206,15 +234,15 @@ def show_bulk_delete(purchases, visible_labels):
 
         count = len(pending_ids)
         noun = "purchase" if count == 1 else "purchases"
-        st.session_state["purchase_update_message"] = f"{count} {noun} deleted."
-        st.session_state["reset_delete_selection"] = True
-        st.rerun()
+        refresh_after_change(f"{count} {noun} deleted.")
 
+    # Cancel dismisses the review and lets the user adjust the selection.
     if cancel_col.button("Cancel"):
         clear_deletion_review()
         st.rerun()
 
 
+# Display the filtered history and offer editing and deletion for its visible rows.
 def show_purchase_history(purchases):
     st.subheader("Purchase History")
 
@@ -245,7 +273,7 @@ def show_purchase_history(purchases):
         st.error("The end date must be on or after the start date.")
         return
 
-    visible_purchases = filter_and_sort_purchases(purchases, start, end, categories, sort_order)
+    visible_purchases = helpers.filter_and_sort_purchases(purchases, start, end, categories, sort_order)
     if not visible_purchases:
         st.info("No purchases match these filters.")
         return
@@ -253,6 +281,7 @@ def show_purchase_history(purchases):
     st.dataframe(
         visible_purchases,
         column_config={
+            # Hide internal IDs in the table while retaining them for edits and deletions.
             "id": None,
             "Amount": st.column_config.NumberColumn("Amount", format="$%.2f")
         },
@@ -261,19 +290,37 @@ def show_purchase_history(purchases):
 
     # Number purchases in their original order so labels stay familiar when sorted.
     all_labels = build_purchase_labels(purchases)
-    visible_labels = {p["id"]: all_labels[p["id"]] for p in visible_purchases}
+    visible_labels = {}
+    for purchase in visible_purchases:
+        purchase_id = purchase["id"]
+        visible_labels[purchase_id] = all_labels[purchase_id]
     show_purchase_editor(purchases, visible_labels)
     show_bulk_delete(purchases, visible_labels)
 
 
 st.title("Transactions")
 
-# Hide the keyboard hint beneath purchase inputs on this page.
+# Streamlit uses the container key as a CSS class. Fix that container to the viewport.
 st.html("""
     <style>
+    /* Hide the keyboard hint beneath input fields. */
     [data-testid="InputInstructions"],
     [data-testid="stInputInstructions"] {
         display: none;
+    }
+
+    .st-key-purchase_notification {
+        position: fixed;
+        bottom: 1rem;
+        right: 1rem;
+        z-index: 1000;
+        box-sizing: border-box;
+        width: min(24rem, calc(100vw - 2rem));
+        padding: 1rem;
+        border-left: 4px solid #21804b;
+        border-radius: 0.75rem;
+        background-color: var(--st-background-color, Canvas);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
     }
     </style>
 """)
@@ -284,57 +331,6 @@ if st.session_state.pop("reset_delete_selection", False):
 
 purchases = helpers.load_assignments()
 
-st.subheader("Add a Purchase")
-
-purchase_name = st.text_input("Purchase name", key="add_purchase_name")
-amount = st.number_input(
-    "Purchase amount ($)", min_value=0.0, value=0.0, step=0.01, format="%.2f"
-)
-tax_type = st.selectbox(
-    "Tax",
-    ["Already included / No tax", "Percentage (%)", "Dollar amount ($)"]
-)
-
-tax_value = 0.0
-if tax_type != "Already included / No tax":
-    tax_value = st.number_input(
-        "Tax rate (%)" if tax_type == "Percentage (%)" else "Tax amount ($)",
-        min_value=0.0,
-        value=0.0,
-        step=0.01,
-        format="%.3f" if tax_type == "Percentage (%)" else "%.2f"
-    )
-
-purchase_date = st.date_input(
-    "Purchase date", value=date.today(), max_value=date.today(),
-    format="YYYY-MM-DD", key="add_purchase_date"
-)
-category = st.selectbox("Purchase category", constants.CATEGORIES, key="add_purchase_category")
-purchase_description = st.text_area("Description (optional)", key="add_purchase_description")
-
-added_tax, total = calculate_purchase_total(amount, tax_type, tax_value)
-if tax_type != "Already included / No tax":
-    st.caption(f"Added tax: ${added_tax:.2f}")
-st.metric("Purchase total", f"${total:.2f}")
-
-if st.button("Add purchase"):
-    if not purchase_name.strip():
-        st.error("Please enter a purchase name.")
-    elif purchase_date is None or purchase_date > date.today():
-        st.error("Please choose a purchase date of today or earlier.")
-    else:
-        purchase = {
-            "id": uuid4().hex,
-            "Item name": purchase_name.strip(),
-            "Amount": total,
-            "Date of Purchase": purchase_date.isoformat(),
-            "Item Category": category,
-            "Purchase Description": purchase_description.strip()
-        }
-
-        purchases.append(purchase)
-        helpers.save_assignments(purchases)
-        st.session_state["purchase_update_message"] = f"Purchase saved! Total: ${total:.2f}"
-
+show_add_purchase(purchases)
 show_purchase_history(purchases)
 show_purchase_notification()

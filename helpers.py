@@ -1,103 +1,7 @@
-import json
-import math
 from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
+import json
 import uuid
-
-
-# Validates numeric input and rejects negative amounts
-def get_nonnegative_number(prompt):
-    while True:
-        user_input = input(prompt).strip()
-        digits_only = user_input.replace(".", "", 1)
-
-        if digits_only and all(
-            character in "0123456789" for character in digits_only
-        ):
-            number = float(user_input)
-
-            if math.isfinite(number):
-                return number
-
-        print("Please enter a nonnegative number, such as 12.50.")
-
-
-# Asks again until the user enters one of the allowed choices
-def get_choice(prompt, choices):
-    while True:
-        choice = input(prompt).strip().lower()
-
-        if choice in choices:
-            return choice
-
-        print(f"Invalid input. Choose from: {', '.join(choices)}.")
-
-
-def add_tax(amount):
-    # Determine if tax is included in the amount.
-    includes_tax = get_choice(
-        "Does the amount listed above already include tax? (y/n): ",
-        ("y", "n")
-    )
-
-    if includes_tax == "y":
-        print("No tax added to total.")
-        return amount
-
-    # Ask whether tax is in % or $. Otherwise, ask user to input again.
-    tax_type = get_choice(
-        "Is the tax amount in % or $?: ",
-        ("%", "$")
-    )
-
-    tax_amount = get_nonnegative_number(
-        f"Enter tax amount (in {tax_type}): "
-    )
-
-    # Convert percentage tax into a dollar amount
-    if tax_type == "%":
-        tax_amount = amount * tax_amount / 100
-
-    print(f"Item tax of ${tax_amount:.2f} has been added to total.")
-    return round(amount + tax_amount, 2)
-
-
-def get_purchase_date():
-    # NOTE: Streamlit has a date widget where the user can enter
-    # the date through a dropdown calendar.
-    # The widget returns a date object; use .isoformat() to convert
-    # it to a string in YYYY-MM-DD format for JSON saving.
-    while True:
-        purchase_date = input("Enter purchase date (YYYY-MM-DD): ").strip()
-
-        try:
-            checked_date = date.fromisoformat(purchase_date)
-
-            if checked_date.isoformat() != purchase_date:
-                print("Use YYYY-MM-DD format.")
-            elif checked_date > date.today():
-                print("The purchase date cannot be in the future.")
-            else:
-                return purchase_date
-
-        except ValueError:
-            print("Enter a valid date in YYYY-MM-DD format.")
-
-
-def get_purchase_description():
-    # Upon user request, the user adds description of purchase.
-    # Otherwise, no purchase description added.
-    wants_description = get_choice(
-        "Do you want to add a purchase description? (y/n): ",
-        ("y", "n")
-    )
-
-    if wants_description == "y":
-        description = input("Enter purchase description here: ")
-        print("Purchase description added.")
-        return description
-
-    print("No description added to purchase.")
-    return ""
 
 # Loads purchases from the JSON file
 def load_assignments(filename="transactions.json"):
@@ -119,8 +23,6 @@ def load_assignments(filename="transactions.json"):
 # Saves purchases into the local JSON file
 def save_assignments(purchases, filename="transactions.json"):
     with open(filename, "w") as file:
-        # Indent for readability
-        add_missing_purchase_ids(purchases)
         json.dump(purchases, file, indent=4)
 
 def add_missing_purchase_ids(purchases):
@@ -132,3 +34,46 @@ def add_missing_purchase_ids(purchases):
             changed = True
 
     return changed
+
+# Calculate the added tax and the final price in dollars.
+def calculate_purchase_total(amount, tax_type, tax_value):
+    cent = Decimal("0.01")
+    # Convert from strings so binary float approximations do not affect half-cent rounding.
+    subtotal = Decimal(str(amount)).quantize(cent, rounding=ROUND_HALF_UP)
+    if tax_type == "Percentage (%)":
+        added_tax = subtotal * Decimal(str(tax_value)) / 100
+    elif tax_type == "Dollar amount ($)":
+        added_tax = Decimal(str(tax_value))
+    else:
+        added_tax = Decimal("0")
+
+    added_tax = added_tax.quantize(cent, rounding=ROUND_HALF_UP)
+    # Convert back to ordinary numbers for Streamlit and JSON.
+    return float(added_tax), float(subtotal + added_tax)
+
+# Build a filtered, sorted view without rearranging the stored purchase list.
+def filter_and_sort_purchases(purchases, start, end, categories, sort_order):
+    visible_purchases = []
+
+    for purchase in purchases:
+        purchase_date = date.fromisoformat(purchase["Date of Purchase"])
+
+        if start and purchase_date < start:
+            continue
+        if end and purchase_date > end:
+            continue
+        if categories and purchase["Item Category"] not in categories:
+            continue
+
+        visible_purchases.append(purchase)
+
+    # ISO dates (YYYY-MM-DD) sort correctly as strings. Amounts are numbers.
+    if sort_order in ("Highest amount", "Lowest amount"):
+        sort_field = "Amount"
+    else:
+        sort_field = "Date of Purchase"
+
+    descending = sort_order in ("Newest first", "Highest amount")
+    # Use the chosen field of each purchase as its sort key.
+    visible_purchases.sort(key=lambda purchase: purchase[sort_field], reverse=descending)
+    return visible_purchases
