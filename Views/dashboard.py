@@ -4,6 +4,7 @@ import helpers
 
 transactions = helpers.load_assignments()
 
+st.set_page_config(layout="wide")
 st.title("Dashboard")
 
 # Calculate total spending amount
