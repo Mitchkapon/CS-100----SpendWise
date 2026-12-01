@@ -1,29 +1,19 @@
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
-import json
 import uuid
+import streamlit as st
 
-# Loads purchases from the JSON file
-def load_assignments(filename="transactions.json"):
-    try:
-        with open(filename, "r") as file:
-            purchases = json.load(file)
+# Load this visitor's purchases, starting with an empty history on their first visit.
+def load_assignments():
+    if "purchases" not in st.session_state:
+        st.session_state["purchases"] = []
 
-    except FileNotFoundError:
-        # Start with an empty list if no saved file exists yet
-        return []
-
-    # Save older purchases if we gave any of them a new ID
-    if add_missing_purchase_ids(purchases):
-        save_assignments(purchases, filename=filename)
-
-    return purchases
+    return st.session_state["purchases"]
 
 
-# Saves purchases into the local JSON file
-def save_assignments(purchases, filename="transactions.json"):
-    with open(filename, "w") as file:
-        json.dump(purchases, file, indent=4)
+# Keep the updated purchase history available across pages in this visitor's session.
+def save_assignments(purchases):
+    st.session_state["purchases"] = purchases
 
 def add_missing_purchase_ids(purchases):
     changed = False
