@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 import json
 import uuid
@@ -100,3 +100,32 @@ def save_settings(weekly_budget, default_tax_rate):
 
     with open(constants.SETTINGS_FILE, "w", encoding="utf-8") as file:
         json.dump(settings, file, indent=4)
+
+# Find the Monday and Sunday of the week containing the given date.
+def get_week_dates(day):
+    # weekday() returns 0 for Monday and 6 for Sunday.
+    monday = day - timedelta(days=day.weekday())
+    sunday = monday + timedelta(days=6)
+    return monday, sunday
+
+
+# Calculate total spending and spending by category, including both dates.
+def summarize_spending(purchases, start_date, end_date):
+    total_spent = Decimal("0.00")
+    category_totals = {}
+
+    for purchase in purchases:
+        purchase_date = date.fromisoformat(purchase["Date of Purchase"])
+
+        if start_date <= purchase_date <= end_date:
+            # The stored amount already includes tax.
+            amount = Decimal(str(purchase["Amount"]))
+            category = purchase["Item Category"]
+
+            total_spent += amount
+
+            if category not in category_totals:
+                category_totals[category] = Decimal("0.00")
+            category_totals[category] += amount
+
+    return total_spent, category_totals
