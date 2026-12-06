@@ -19,7 +19,7 @@ def valid_purchase_details(name, purchase_date):
     return True
 
 
-# Show the purchase fields and total with tax. Save the purchase when the user clicks "Add purchase".
+# Show the purchase fields and total with tax. Save when the user clicks "Add purchase".
 def show_add_purchase(purchases):
     st.subheader("Add a Purchase")
 
@@ -27,9 +27,18 @@ def show_add_purchase(purchases):
     amount = st.number_input(
         "Purchase amount ($)", min_value=0.0, value=0.0, step=0.01, format="%.2f"
     )
+
+    default_rate = float(helpers.load_settings()["default_tax_rate"])
+
+    # A new widget key restores the default after a purchase or a change in Settings.
+    tax_entry = st.session_state.get("tax_entry", 0)
+    tax_key = f"add_tax_{tax_entry}_{default_rate}"
+
     tax_type = st.selectbox(
         "Tax",
-        ["Already included / No tax", "Percentage (%)", "Dollar amount ($)"]
+        ["Already included / No tax", "Percentage (%)", "Dollar amount ($)"],
+        index=1 if default_rate > 0 else 0,
+        key=f"{tax_key}_mode"
     )
 
     tax_value = 0.0
@@ -38,9 +47,10 @@ def show_add_purchase(purchases):
         tax_value = st.number_input(
             "Tax rate (%)" if percentage else "Tax amount ($)",
             min_value=0.0,
-            value=0.0,
+            value=default_rate if percentage else 0.0,
             step=0.01,
-            format="%.3f" if percentage else "%.2f"
+            format="%.3f" if percentage else "%.2f",
+            key=f"{tax_key}_{tax_type}"
         )
 
     purchase_date = st.date_input(
@@ -75,6 +85,10 @@ def show_add_purchase(purchases):
     purchases.append(purchase)
     helpers.save_assignments(purchases)
     st.session_state["purchase_update_message"] = f"Purchase saved! Total: ${total:.2f}"
+
+    # The next purchase starts with the saved tax rate, even after a one-time override.
+    st.session_state["tax_entry"] = tax_entry + 1
+    st.rerun()
 
 
 # Cancel confirmation when the set of purchases being reviewed changes.

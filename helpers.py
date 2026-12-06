@@ -2,6 +2,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 import json
 import uuid
+import constants
 
 # Loads purchases from the JSON file
 def load_assignments(filename="transactions.json"):
@@ -77,3 +78,25 @@ def filter_and_sort_purchases(purchases, start, end, categories, sort_order):
     # Use the chosen field of each purchase as its sort key.
     visible_purchases.sort(key=lambda purchase: purchase[sort_field], reverse=descending)
     return visible_purchases
+
+# Load the saved preferences, or use the initial values on the first launch.
+def load_settings():
+    try:
+        with open(constants.SETTINGS_FILE, "r", encoding="utf-8") as file:
+            return json.load(file)
+    except FileNotFoundError:
+        return {
+            "weekly_budget": None,
+            "default_tax_rate": 0.0
+        }
+
+
+# Save both preferences together when the user clicks Save settings.
+def save_settings(weekly_budget, default_tax_rate):
+    settings = {
+        "weekly_budget": weekly_budget,
+        "default_tax_rate": default_tax_rate
+    }
+
+    with open(constants.SETTINGS_FILE, "w", encoding="utf-8") as file:
+        json.dump(settings, file, indent=4)

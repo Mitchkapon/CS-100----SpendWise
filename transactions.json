@@ -1,1 +1,10 @@
-[]
+[
+    {
+        "id": "04d26d25480c4ee0a4a2f27a51d6e8d5",
+        "Item name": "Testing",
+        "Amount": 0.0,
+        "Date of Purchase": "2026-12-06",
+        "Item Category": "Food",
+        "Purchase Description": ""
+    }
+]

@@ -14,3 +14,5 @@ SORT_OPTIONS = [
     "Highest amount", 
     "Lowest amount"
 ]
+
+SETTINGS_FILE = "settings.json"
