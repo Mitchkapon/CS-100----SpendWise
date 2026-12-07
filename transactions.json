@@ -1,1 +1,58 @@
-[]
+[
+    {
+        "id": "1866ed0401ef4feea0c3ff8f4007c46f",
+        "Item name": "Testing",
+        "Amount": 5.3,
+        "Date of Purchase": "2026-12-06",
+        "Item Category": "Food",
+        "Purchase Description": ""
+    },
+    {
+        "id": "f1a6604e12444f0091a6899f01edf88b",
+        "Item name": "Testing",
+        "Amount": 10.6,
+        "Date of Purchase": "2026-12-06",
+        "Item Category": "Entertainment",
+        "Purchase Description": ""
+    },
+    {
+        "id": "b87614c2c95041dcb3f64c34e0ce764f",
+        "Item name": "Testing",
+        "Amount": 0.0,
+        "Date of Purchase": "2026-12-06",
+        "Item Category": "Entertainment",
+        "Purchase Description": ""
+    },
+    {
+        "id": "e1d03541f9fc435fa894e197888a1c6f",
+        "Item name": "Testing",
+        "Amount": 3.18,
+        "Date of Purchase": "2026-12-06",
+        "Item Category": "Entertainment",
+        "Purchase Description": ""
+    },
+    {
+        "id": "cc85d45d6485472da6cc2657eb6626ef",
+        "Item name": "Test",
+        "Amount": 10.6,
+        "Date of Purchase": "2026-12-06",
+        "Item Category": "Other",
+        "Purchase Description": ""
+    },
+    {
+        "id": "24a1d5b692de441cbafd2b2752a01f32",
+        "Item name": "Expensive",
+        "Amount": 318.0,
+        "Date of Purchase": "2026-12-06",
+        "Item Category": "Transportation",
+        "Purchase Description": ""
+    },
+    {
+        "id": "d23086fa4e0348e697d6177f1702b133",
+        "Item name": "Test",
+        "Amount": 5.3,
+        "Date of Purchase": "2026-11-03",
+        "Item Category": "Food",
+        "Purchase Description": ""
+    }
+]

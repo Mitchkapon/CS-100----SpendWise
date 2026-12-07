@@ -1,6 +1,6 @@
 ## About SpendWise
 
-[Try the Live Demo Here](https://cs-100----spendwise-czxcxxhhtu9lto5cwkb7iw.streamlit.app/?fbclid=PAVERFWAV7FmpleHRuA2FlbQIxMABwZG9mAmZkaWQWUTTi_Z1nXj9lCo2bZCZfFszgrOEiAXNydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp2ORGERLhewrUPCJxwlAQ6Nki2hZuJzekwV88gI865ladwymcZAOYhdZkFoK_aem_c_97P-a4UVLx3XW0hlr7Tw)
+[Try the live demo here](https://cs-100----spendwise-czxcxxhhtu9lto5cwkb7iw.streamlit.app/)
 
 SpendWise is a personal expense tracker built with Python and Streamlit. Use it to record purchases, review spending, and manage transaction history.
 
