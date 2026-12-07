@@ -69,27 +69,23 @@ def filter_and_sort_purchases(purchases, start, end, categories, sort_order):
     visible_purchases.sort(key=lambda purchase: purchase[sort_field], reverse=descending)
     return visible_purchases
 
-# Load the saved preferences, or use the initial values on the first launch.
+# Load this visitor's settings, using defaults the first time they open the demo.
 def load_settings():
-    try:
-        with open(constants.SETTINGS_FILE, "r", encoding="utf-8") as file:
-            return json.load(file)
-    except FileNotFoundError:
-        return {
+    if "settings" not in st.session_state:
+        st.session_state["settings"] = {
             "weekly_budget": None,
             "default_tax_rate": 0.0
         }
 
+    return st.session_state["settings"]
 
-# Save both preferences together when the user clicks Save settings.
+
+# Save both preferences for this visitor's session.
 def save_settings(weekly_budget, default_tax_rate):
-    settings = {
+    st.session_state["settings"] = {
         "weekly_budget": weekly_budget,
         "default_tax_rate": default_tax_rate
     }
-
-    with open(constants.SETTINGS_FILE, "w", encoding="utf-8") as file:
-        json.dump(settings, file, indent=4)
 
 # Find the Monday and Sunday of the week containing the given date.
 def get_week_dates(day):
